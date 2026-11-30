@@ -548,22 +548,31 @@ def format_people(group_data):
 
 def on_booking_success(group_data, target_date, time_text, confirmed):
     gid = group_data["qrup_id"]
-    with state_lock:
-        COMPLETED_GROUPS.add(gid)
-        IN_PROGRESS_GROUPS.discard(gid)
-
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    note = f"Yer götürüldü: {target_date} {time_text} (bot: {stamp})"
-    if not confirmed:
-        note += " — YOXLAYIN"
-    mark_group_as_completed_in_excel(gid, note)
-
     a = group_data["main_applicant"]
-    msg = (f"🎉 [REZERVASIYA TAMAMLANDI]\n\n"
-           f"👤 Şəxslər ({1 + len(group_data['additional_visitors'])} nəfər):\n{format_people(group_data)}\n"
-           f"📧 {a['email']}\n📅 {target_date}\n⏰ {time_text}\n👥 Qrup ID: {gid}")
-    if not confirmed:
-        msg += "\n\n⚠️ Approve-dan sonra səhifə dəyişmədi — e-poçtu / saytı əl ilə yoxlayın!"
+
+
+    # Only mark as booked when the existing confirmation check returns True.
+    if confirmed:
+        with state_lock:
+            COMPLETED_GROUPS.add(gid)
+            IN_PROGRESS_GROUPS.discard(gid)
+
+        note = f"Yer götürüldü: {target_date} {time_text} (bot: {stamp})"
+        mark_group_as_completed_in_excel(gid, note)
+        msg = (f"🎉 [REZERVASİYA TƏSDİQLƏNDİ — BOT YOXLAMASI]\n\n"
+               f"👤 Şəxslər ({1 + len(group_data['additional_visitors'])} nəfər):\n{format_people(group_data)}\n"
+               f"📧 {a['email']}\n📅 {target_date}\n⏰ {time_text}\n👥 Qrup ID: {gid}\n\n"
+               "Qeyd: Botun yoxlaması təsdiq gördü; e-poçtu da yoxlayın.")
+    else:
+        with state_lock:
+            IN_PROGRESS_GROUPS.discard(gid)
+        msg = (f"⚠️ [REZERVASİYA TƏSDİQLƏNMƏDİ — YER GÖTÜRÜLMƏYİB KİMİ QƏBUL EDİN]\n\n"
+               f"👤 Şəxslər ({1 + len(group_data['additional_visitors'])} nəfər):\n{format_people(group_data)}\n"
+               f"📧 {a['email']}\n📅 {target_date}\n⏰ {time_text}\n👥 Qrup ID: {gid}\n\n"
+               "Səbəb: Approve düyməsindən sonra bot təsdiq əlaməti (URL dəyişməsi və ya düymənin yox olması) görmədi.\n"
+               "Excel statusu dəyişdirilmədi. Saytı və e-poçtu əl ilə yoxlayın; təsdiq yoxdursa, bot növbəti dövrdə yenidən axtaracaq.")
+
     print(f"\n{msg}")
     send_tg_notification(msg)
 
