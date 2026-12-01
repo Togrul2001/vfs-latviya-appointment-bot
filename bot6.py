@@ -353,10 +353,36 @@ def select_service_and_consent(driver, group_data):
         driver.execute_script("arguments[0].click();", dropdown)
         time.sleep(0.6)
 
+        # Xidməti mətnə görə dəqiq seç: national visa üçün heç vaxt ilk
+        # (Schengen) seçimə səssiz fallback etmə.
         visa_labels = current_section.find_elements(By.CLASS_NAME, "text--dropdown-service")
-        target_label = next((l for l in visa_labels if visa_option_text.lower() in l.text.lower()), None)
-        driver.execute_script("arguments[0].click();", target_label or visa_labels[0])
+        normalize_service_text = lambda value: " ".join((value or "").split()).casefold()
+        target_norm = normalize_service_text(visa_option_text)
+        target_label = next(
+            (label for label in visa_labels
+             if target_norm in normalize_service_text(label.text)),
+            None
+        )
+        if target_label is None:
+            available_services = [" ".join((label.text or "").split()) for label in visa_labels]
+            raise Exception(
+                f"Xidmət seçimi tapılmadı: '{visa_option_text}'. Mövcud seçimlər: {available_services}"
+            )
+
+        driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", target_label)
+        driver.execute_script("arguments[0].click();", target_label)
         time.sleep(0.8)
+
+        # Seçilən xidmətin aktiv təsvirində eyni xidmət adı görünməlidir.
+        active_sections = current_section.find_elements(
+            By.XPATH, ".//section[contains(@class, 'description') and contains(@class, 'active')]"
+        )
+        if active_sections and not any(
+            target_norm in normalize_service_text(section.text) for section in active_sections
+        ):
+            raise Exception(
+                f"Xidmət kliklənib, amma aktiv təsdiq bölməsində '{visa_option_text}' görünmür."
+            )
 
         try:
             active_section = current_section.find_element(By.XPATH, ".//section[contains(@class, 'description') and contains(@class, 'active')]")
