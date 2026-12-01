@@ -133,15 +133,27 @@ def mark_group_as_completed_in_excel(qrup_id, note):
     return False
 
 
+VISA_SCHENGEN = 1   # Excel-də viza_novu = 1 → "Processing a Schengen visa"
+VISA_NATIONAL = 2   # Excel-də viza_novu = 2 → "Processing a Latvian national visa"
+VISA_OPTION_TEXT = {
+    VISA_SCHENGEN: "Processing a Schengen visa",
+    VISA_NATIONAL: "Processing a Latvian national visa",
+}
+
+
 def _parse_viza(val):
+    """viza_novu xanasını oxuyur: 1 → Schengen, 2 → National.
+    '2', 2, 2.0, '2.0', ' 2 ' hamısı 2 kimi oxunur. Boş/tanınmayan dəyər → 1 (Schengen) + xəbərdarlıq."""
     try:
-        if isinstance(val, (int, float)) and not pd.isna(val):
-            return int(val)
-        if isinstance(val, str):
-            return int(''.join(c for c in val if c.isdigit()))
+        if val is not None and not (isinstance(val, float) and pd.isna(val)):
+            num = int(float(str(val).strip().replace(',', '.')))
+            if num in VISA_OPTION_TEXT:
+                return num
     except Exception:
         pass
-    return 1
+    if val is not None and not (isinstance(val, float) and pd.isna(val)) and str(val).strip():
+        print(f"[⚠️] viza_novu dəyəri tanınmadı ('{val}') — Schengen (1) seçiləcək. Yalnız 1 və ya 2 yazın.")
+    return VISA_SCHENGEN
 
 
 def parse_excel_groups(filepath):
@@ -341,7 +353,7 @@ def select_service_and_consent(driver, group_data):
         else:
             current_viza_novu = group_data["additional_visitors"][index - 1]["viza_novu"]
 
-        visa_option_text = "Processing a Schengen visa" if current_viza_novu == 1 else "Processing a Latvian national visa"
+        visa_option_text = VISA_OPTION_TEXT.get(current_viza_novu, VISA_OPTION_TEXT[VISA_SCHENGEN])
         print(f"[~] Ərizəçi {index + 1}/{num_visitors} növü: {visa_option_text}")
 
         sections = wait.until(EC.presence_of_all_elements_located((By.CLASS_NAME, "section-base--wrapper")))
