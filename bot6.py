@@ -93,7 +93,7 @@ def _norm(v):
 
 def mark_group_as_completed_in_excel(qrup_id, note):
     """openpyxl ilə yalnız lazım olan xanaları dəyişir — açılan siyahı (dropdown), rənglər və format QORUNUR.
-    Qrupun bütün sətirlərinə status='Yer götürüldü', 'qeyd' sütununa isə tarix/saat yazılır."""
+    Qrupun bütün sətirlərinə yalnız status='Yer götürüldü' yazılır ('qeyd' sütunu artıq istifadə olunmur)."""
     from openpyxl import load_workbook
     with excel_lock:
         for attempt in range(1, 6):
@@ -104,11 +104,6 @@ def mark_group_as_completed_in_excel(qrup_id, note):
                 if "qrup_id" not in headers or "status" not in headers:
                     raise Exception("Excel-də 'qrup_id' və ya 'status' sütunu tapılmadı")
                 id_col, status_col = headers["qrup_id"], headers["status"]
-                if "qeyd" in headers:
-                    note_col = headers["qeyd"]
-                else:
-                    note_col = ws.max_column + 1
-                    ws.cell(row=1, column=note_col, value="qeyd")
 
                 current_id, changed = None, 0
                 for r in range(2, ws.max_row + 1):
@@ -120,11 +115,10 @@ def mark_group_as_completed_in_excel(qrup_id, note):
                             current_id = None
                     if current_id == qrup_id:   # boş qrup_id xanaları yuxarıdakı qrupa aiddir
                         ws.cell(row=r, column=status_col, value=STATUS_BOOKED)
-                        ws.cell(row=r, column=note_col, value=note)
                         changed += 1
 
                 wb.save(EXCEL_FILE)
-                print(f"[💾 EXCEL] Qrup {qrup_id}: {changed} sətir → status='{STATUS_BOOKED}', qeyd='{note}'")
+                print(f"[💾 EXCEL] Qrup {qrup_id}: {changed} sətir → status='{STATUS_BOOKED}' ({note})")
                 return True
             except Exception as e:
                 print(f"[⚠️ EXCEL] Yazmaq alınmadı (cəhd {attempt}/5) — Excel açıqdırsa bağlayın: {e}")
@@ -409,16 +403,29 @@ def select_service_and_consent(driver, group_data):
             print(f"[!] Razılıq checkbox-u xəbərdarlığı (Ərizəçi {index + 1}): {e}")
         time.sleep(0.6)
 
+        # Hər xidmətin ÖZ "Add" düyməsi var (data-serviceid ilə). Bölmədəki ilk "Add"
+        # Schengen-ə aiddir — ona görə düyməni yalnız AKTİV (seçilmiş xidmətin) pəncərəsində axtarırıq.
         try:
-            add_btn = current_section.find_element(By.XPATH, ".//button[contains(normalize-space(), 'Add') or contains(text(), 'Add')]")
+            active_section = current_section.find_element(
+                By.XPATH, ".//section[contains(@class, 'description') and contains(@class, 'active')]")
+            add_btns = active_section.find_elements(By.CSS_SELECTOR, ".js-addService")
+            if not add_btns:
+                add_btns = active_section.find_elements(By.XPATH, ".//button[contains(normalize-space(), 'Add')]")
+            if not add_btns:
+                raise Exception("aktiv xidmət pəncərəsində 'Add' düyməsi tapılmadı")
             driver.execute_script("""
                 arguments[0].scrollIntoView({block: 'center'});
                 arguments[0].click();
-            """, add_btn)
-            print(f"[+] Ərizəçi {index + 1} üçün xidmət əlavə edildi.")
+            """, add_btns[0])
         except Exception as e:
-            print(f"[!] Add düyməsi xətası (Ərizəçi {index + 1}): {e}")
+            raise Exception(f"Add düyməsi xətası (Ərizəçi {index + 1}, {visa_option_text}): {e}")
         time.sleep(1.2)
+
+        # Yoxlama: bölməyə əlavə olunan xidmət həqiqətən istədiyimiz vizadırmı?
+        added = [normalize_service_text(f.text) for f in current_section.find_elements(By.CLASS_NAME, "service-field")]
+        if not any(target_norm in t for t in added):
+            raise Exception(f"Ərizəçi {index + 1} üçün '{visa_option_text}' əlavə olunmadı. Əlavə olunanlar: {added}")
+        print(f"[+] Ərizəçi {index + 1} üçün xidmət əlavə edildi: {visa_option_text}")
 
     next_step_btn = wait.until(EC.presence_of_element_located((By.XPATH, "//button[contains(text(), 'Next step')]")))
     driver.execute_script("arguments[0].click();", next_step_btn)
