@@ -1,0 +1,27 @@
+name: Update Chrome (manual)
+
+# Yalnız əl ilə işə salınır (Actions → Update Chrome (manual) → Run workflow).
+# DİQQƏT: Google Chrome serverdəki BÜTÜN botlar üçün ortaqdır — yenilənəndə işləyən
+# botların (Latviya, Çexiya, Avstriya, İtaliya, Litva...) brauzerləri çökə bilər.
+# Bunu botlar dayanan vaxtda işə salın, sonra botları yenidən başladın.
+on:
+  workflow_dispatch:
+
+jobs:
+  update-chrome:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upgrade Google Chrome over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            OLD_CHROME=$(google-chrome --version 2>/dev/null || true)
+            apt-get update -qq || true
+            apt-get install --only-upgrade -y google-chrome-stable || echo "Chrome yenilənə bilmədi"
+            NEW_CHROME=$(google-chrome --version 2>/dev/null || true)
+            echo "Chrome: $OLD_CHROME -> $NEW_CHROME"
+            # Versiya dəyişibsə, Latviya botunun köhnə chromedriver keşi silinir ki, uyğun yenisi yüklənsin.
+            if [ "$OLD_CHROME" != "$NEW_CHROME" ]; then rm -rf ~/.local/share/undetected_chromedriver; fi
