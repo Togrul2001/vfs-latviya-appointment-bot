@@ -42,14 +42,21 @@ export const getApplicants = () => request("/applicants");
 export const addApplicant = (applicant) =>
   request("/applicants", { method: "POST", body: JSON.stringify(applicant) });
 
-export const updateApplicant = (mail, updates) =>
-  request(`/applicants/${encodeURIComponent(mail)}`, {
+// Ərizəçi Excel sətir nömrəsi (applicant.row) ilə tapılır — qrup üzvlərinin maili eynidir.
+// expect: serverdə sətrin hələ də həmin şəxs olduğunu yoxlamaq üçün.
+const applicantExpect = (a) => ({ ad: a.ad, soyad: a.soyad, mail: a.mail });
+
+export const updateApplicant = (applicant, updates) =>
+  request(`/applicants/row/${applicant.row}`, {
     method: "PATCH",
-    body: JSON.stringify(updates),
+    body: JSON.stringify({ updates, expect: applicantExpect(applicant) }),
   });
 
-export const deleteApplicant = (mail) =>
-  request(`/applicants/${encodeURIComponent(mail)}`, { method: "DELETE" });
+export const deleteApplicant = (applicant) =>
+  request(`/applicants/row/${applicant.row}`, {
+    method: "DELETE",
+    body: JSON.stringify({ expect: applicantExpect(applicant) }),
+  });
 
 export async function uploadApplicants(file) {
   const formData = new FormData();

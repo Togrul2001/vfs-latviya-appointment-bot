@@ -29,6 +29,9 @@ export async function readSheetAsObjects(filePath) {
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     const obj = {};
+    // Excel sətir nömrəsi — eyni mailli (eyni qrupdakı) şəxsləri bir-birindən ayırmaq üçün.
+    // enumerable deyil ki, digər çağıranların (accounts, proxies) obyektlərinə qarışmasın.
+    Object.defineProperty(obj, "_rowNumber", { value: rowNumber, enumerable: false });
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const key = headers[colNumber];
       if (!key) return;

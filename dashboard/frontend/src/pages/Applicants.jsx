@@ -41,7 +41,7 @@ export default function Applicants() {
   const [actionError, setActionError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [editingKey, setEditingKey] = useState(null); // redaktə olunan sətrin KÖHNƏ maili
+  const [editing, setEditing] = useState(null); // redaktə olunan ərizəçi (Excel sətri ilə: a.row)
   const [editData, setEditData] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
   const fileInputRef = useRef(null);
@@ -52,7 +52,7 @@ export default function Applicants() {
   ];
 
   function startEdit(a) {
-    setEditingKey(a.mail);
+    setEditing(a);
     const data = {};
     for (const f of EDIT_FIELDS) data[f] = a[f] ?? "";
     setEditData(data);
@@ -60,14 +60,14 @@ export default function Applicants() {
   }
 
   function cancelEdit() {
-    setEditingKey(null);
+    setEditing(null);
     setEditData({});
   }
 
   async function saveEdit() {
     setSavingEdit(true);
     try {
-      await updateApplicant(editingKey, editData);
+      await updateApplicant(editing, editData);
       cancelEdit();
       await load();
     } catch (err) {
@@ -94,9 +94,9 @@ export default function Applicants() {
     load();
   }, [load]);
 
-  async function handleChange(mail, updates) {
+  async function handleChange(a, updates) {
     try {
-      await updateApplicant(mail, updates);
+      await updateApplicant(a, updates);
       await load();
     } catch (err) {
       setActionError(err.message);
@@ -126,10 +126,10 @@ export default function Applicants() {
     await load();
   }
 
-  async function handleDelete(mail) {
-    if (!window.confirm(`${mail} silinsin? Excel-dəki sətir də silinəcək.`)) return;
+  async function handleDelete(a) {
+    if (!window.confirm(`${a.ad} ${a.soyad} (${a.mail}) silinsin? Excel-dəki sətir də silinəcək.`)) return;
     try {
-      await deleteApplicant(mail);
+      await deleteApplicant(a);
       await load();
     } catch (err) {
       setActionError(err.message);
@@ -245,16 +245,16 @@ export default function Applicants() {
                   </thead>
                   <tbody>
                     {filtered.map((a) => {
-                      const isEditing = editingKey === a.mail;
+                      const isEditing = editing?.row === a.row;
                       return (
-                      <tr key={a.mail} className="border-t border-white/5 text-gray-300">
+                      <tr key={a.row} className="border-t border-white/5 text-gray-300">
                         <td className="px-5 py-2">
                           {isEditing ? (
                             editCell("qrupId", "3.5rem")
                           ) : (
                           <select
                             value={a.qrupId}
-                            onChange={(e) => handleChange(a.mail, { qrupId: e.target.value })}
+                            onChange={(e) => handleChange(a, { qrupId: e.target.value })}
                             className="w-16 cursor-pointer truncate rounded border-0 bg-white/5 px-2 py-0.5 text-xs"
                           >
                             {!GROUP_OPTIONS.includes(a.qrupId) && (
@@ -309,7 +309,7 @@ export default function Applicants() {
                           ) : (
                           <select
                             value={a.vizaNovu}
-                            onChange={(e) => handleChange(a.mail, { vizaNovu: e.target.value })}
+                            onChange={(e) => handleChange(a, { vizaNovu: e.target.value })}
                             className="w-32 cursor-pointer truncate rounded border-0 bg-white/5 px-2 py-0.5 text-xs"
                           >
                             {!VIZA_OPTIONS.some((v) => v.value === a.vizaNovu) && (
@@ -331,7 +331,7 @@ export default function Applicants() {
                           ) : (
                           <select
                             value={a.status}
-                            onChange={(e) => handleChange(a.mail, { status: e.target.value })}
+                            onChange={(e) => handleChange(a, { status: e.target.value })}
                             className={`w-28 cursor-pointer truncate rounded border-0 px-2 py-0.5 text-xs ${statusBadgeClass(a)}`}
                           >
                             {!STATUS_OPTIONS.includes(a.status) && (
@@ -377,7 +377,7 @@ export default function Applicants() {
                                 <FiEdit2 />
                               </button>
                               <button
-                                onClick={() => handleDelete(a.mail)}
+                                onClick={() => handleDelete(a)}
                                 title="Sil"
                                 className="cursor-pointer text-red-400 hover:text-red-300"
                               >

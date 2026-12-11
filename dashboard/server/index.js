@@ -194,18 +194,21 @@ app.post("/api/applicants", requireAuth, async (req, res) => {
   }
 });
 
-app.patch("/api/applicants/:mail", requireAuth, async (req, res) => {
+// Ərizəçi Excel SƏTİR NÖMRƏSİ ilə tapılır (qrup üzvlərinin maili eynidir).
+// Body: { updates: {...}, expect: { ad, soyad, mail } } — expect səhv sətrin dəyişməsinə qarşı yoxlamadır.
+app.patch("/api/applicants/row/:row", requireAuth, async (req, res) => {
   try {
-    await updateApplicant(BASE_DIR, req.params.mail, req.body || {});
+    const { updates = {}, expect = {} } = req.body || {};
+    await updateApplicant(BASE_DIR, req.params.row, updates, expect);
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
 
-app.delete("/api/applicants/:mail", requireAuth, async (req, res) => {
+app.delete("/api/applicants/row/:row", requireAuth, async (req, res) => {
   try {
-    await deleteApplicant(BASE_DIR, req.params.mail);
+    await deleteApplicant(BASE_DIR, req.params.row, (req.body || {}).expect || {});
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
