@@ -1,7 +1,8 @@
 """Telegram bildirişlərinin etibarlı göndərilməsi (bütün botlarda eyni fayl).
 
 - Hər uğursuzluğun səbəbi loga yazılır (token/chat yoxdur, Telegram-ın rədd cavabı, şəbəkə xətası).
-- Şəbəkə xətası, 429 və 5xx olanda max_san bitənə qədər təkrar cəhd edilir.
+- Bağlantı qurulmayanda, 429 və 5xx olanda max_san bitənə qədər təkrar cəhd edilir.
+- Mesaj göndərilib, amma cavab gəlməyibsə TƏKRAR EDİLMİR: çox güman çatıb, ikinci dəfə getməsin.
 - Telegram düymələri və ya HTML-i qəbul etməsə, mesaj sadə mətn kimi göndərilir (link mətnə yazılır).
 - Birinci token/chat işləməsə, ehtiyat cüt yoxlanılır.
 """
@@ -25,7 +26,7 @@ def link_chat_id(path):
 
 
 def _post(token, payload, timeout):
-    """(status, cavab) qaytarır; status 0 = şəbəkə xətası."""
+    """(status, cavab) qaytarır; 0 = bağlantı qurulmadı (getməyib), -1 = göndərildi, cavab gəlmədi."""
     req = urllib.request.Request(
         f"{API}/bot{token}/sendMessage",
         data=json.dumps(payload).encode("utf-8"),
@@ -39,8 +40,10 @@ def _post(token, payload, timeout):
             return e.code, json.loads(e.read().decode("utf-8"))
         except Exception:
             return e.code, {"description": str(e)}
+    except urllib.error.URLError as e:
+        return 0, {"description": f"bağlantı xətası: {e.reason}"}
     except Exception as e:
-        return 0, {"description": f"{type(e).__name__}: {e}"}
+        return -1, {"description": f"{type(e).__name__}: {e}"}
 
 
 def _sade(payload):
@@ -75,7 +78,7 @@ def gonder(text, cutler, reply_markup=None, html_rejimi=True, max_san=20):
                 payload["parse_mode"] = "HTML"
             if reply_markup:
                 payload["reply_markup"] = reply_markup
-            timeout = max(3, min(15, son - time.monotonic()))
+            timeout = max(5, min(60, son - time.monotonic()))
             status, cavab = _post(token, payload, timeout)
             if status == 400:
                 print(f"⚠️ [TELEGRAM] Mesaj qəbul edilmədi ({cavab.get('description')}). Sadə mətnlə göndərilir...")
@@ -83,6 +86,10 @@ def gonder(text, cutler, reply_markup=None, html_rejimi=True, max_san=20):
             if status == 200 and cavab.get("ok"):
                 print("📱 [TELEGRAM] Bildiriş çatdırıldı.")
                 return cavab
+            if status == -1:
+                print(f"⚠️ [TELEGRAM] Mesaj göndərildi, amma cavab gəlmədi ({cavab.get('description')}). "
+                      f"Təkrar olmasın deyə yenidən göndərilmir.")
+                return None
             print(f"⚠️ [TELEGRAM] Göndərilmədi (kod {status}): {cavab.get('description')}")
             if status in (400, 401, 403, 404):
                 aktiv.remove(cut)  # token/chat səhvdir — təkrar cəhd kömək etmir

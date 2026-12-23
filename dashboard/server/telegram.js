@@ -69,7 +69,7 @@ export async function sendTelegramMessage(text) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, text }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(60000),
       });
       if (res.ok) return;
       const data = await res.json().catch(() => ({}));
@@ -78,6 +78,9 @@ export async function sendTelegramMessage(text) {
       wait = Math.max(wait, data.parameters?.retry_after || 0);
     } catch (err) {
       console.error("⚠️ Telegram mesajı göndərilə bilmədi:", err.message);
+      // Yalnız bağlantı qurulmayıbsa təkrar et; əks halda mesaj çatmış ola bilər
+      const notSent = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
+      if (!notSent.includes(err.cause?.code)) return;
     }
     if (attempt < 4) await new Promise((r) => setTimeout(r, wait * 1000));
   }
