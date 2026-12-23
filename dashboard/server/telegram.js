@@ -61,14 +61,25 @@ export async function sendTelegramMessage(text) {
   const { chatId } = readLink();
   const base = apiBase();
   if (!chatId || !base) return;
-  try {
-    await fetch(`${base}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
-    });
-  } catch (err) {
-    console.error("⚠️ Telegram mesajı göndərilə bilmədi (nəzərə alınmadı):", err.message);
+  // fetch HTTP xətasında exception atmır — cavabı özümüz yoxlayırıq, müvəqqəti xətada təkrar edirik
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    let wait = attempt * 3;
+    try {
+      const res = await fetch(`${base}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      console.error(`⚠️ Telegram mesajı göndərilmədi (${res.status}): ${data.description || ""}`);
+      if (res.status !== 429 && res.status < 500) return;
+      wait = Math.max(wait, data.parameters?.retry_after || 0);
+    } catch (err) {
+      console.error("⚠️ Telegram mesajı göndərilə bilmədi:", err.message);
+    }
+    if (attempt < 4) await new Promise((r) => setTimeout(r, wait * 1000));
   }
 }
 

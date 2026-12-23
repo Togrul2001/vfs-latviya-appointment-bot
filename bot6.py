@@ -7,6 +7,7 @@ import datetime
 import threading
 import traceback
 import requests
+import bildiris
 import pandas as pd
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
@@ -75,15 +76,14 @@ NOTIFIED_OUT_OF_RANGE = set()
 
 
 # ---------------------------------------------------------------- TELEGRAM
-def send_tg_notification(message):
-    if not TELEGRAM_TOKEN or "BURA_" in TELEGRAM_TOKEN:
-        return
-    try:
-        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-        payload = {"chat_id": TELEGRAM_CHAT_ID, "text": f"🤖 [SƏFİRLİK BOTU]\n\n{message}"}
-        requests.post(url, json=payload, timeout=5)
-    except Exception as e:
-        print(f"[!] Teleqram bildirişi göndərilərkən xəta: {e}")
+def send_tg_notification(message, max_san=20):
+    """Əvvəl TELEGRAM_TOKEN, işləməsə dashboard-da qoşulmuş Telegram istifadə olunur."""
+    link = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard", "server", "telegram_link.json")
+    link_chat = bildiris.link_chat_id(link)
+    token = "" if "BURA_" in TELEGRAM_TOKEN else TELEGRAM_TOKEN
+    dash_token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    cutler = [(token, TELEGRAM_CHAT_ID), (dash_token, link_chat), (dash_token, TELEGRAM_CHAT_ID)]
+    return bildiris.gonder(f"🤖 [SƏFİRLİK BOTU]\n\n{message}", cutler, None, False, max_san)
 
 
 # ---------------------------------------------------------------- EXCEL
@@ -619,7 +619,7 @@ def on_booking_success(group_data, target_date, time_text, confirmed):
                "Excel statusu dəyişdirilmədi. Saytı və e-poçtu əl ilə yoxlayın; təsdiq yoxdursa, bot növbəti dövrdə yenidən axtaracaq.")
 
     print(f"\n{msg}")
-    send_tg_notification(msg)
+    send_tg_notification(msg, max_san=120)
 
 
 def on_booking_failure(group_data, target_date, err):
