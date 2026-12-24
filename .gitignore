@@ -23,3 +23,7 @@ bot_settings.json
 bot_profile_*/
 
 .claude/
+
+# Bot nəzarətçisi (avtomatik yenidən başlatma)
+bot_run_state.json
+bot_crash.log*

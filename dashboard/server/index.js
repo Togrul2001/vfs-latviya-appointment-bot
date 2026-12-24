@@ -21,7 +21,7 @@ import {
   updateApplicant,
 } from "./applicants.js";
 import { getVisaCategory, setVisaCategory } from "./botSettings.js";
-import { getLogHistory, getStatus, startBot, stopBot, subscribeLogs } from "./botProcess.js";
+import { getLogHistory, getStatus, resumeBot, startBot, stopBot, subscribeLogs } from "./botProcess.js";
 import {
   accountsFilePath,
   ACCOUNTS_FILENAME,
@@ -407,4 +407,5 @@ startTelegramPolling();
 
 server.listen(PORT, () => {
   console.log(`✅ Dashboard server http://localhost:${PORT} ünvanında işə düşdü`);
+  resumeBot(BASE_DIR); // bot əvvəl işləyirdisə (deploy, server restart) avtomatik davam edir
 });
